@@ -1,0 +1,22 @@
+// routes/auth.js
+const router = require('express').Router();
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { pool } = require('../config/database');
+
+router.post('/login', async (req, res) => {
+  const { username, password } = req.body;
+  if (!username || !password)
+    return res.status(400).json({ success: false, message: 'Username & password wajib diisi!' });
+  try {
+    const [rows] = await pool.execute('SELECT * FROM users WHERE username=? LIMIT 1', [username]);
+    if (!rows[0] || !(await bcrypt.compare(password, rows[0].password)))
+      return res.status(401).json({ success: false, message: 'Username atau password salah!' });
+    const token = jwt.sign({ id: rows[0].id, username: rows[0].username, role: 'guru' }, process.env.JWT_SECRET, { expiresIn: '12h' });
+    res.json({ success: true, token, user: { id: rows[0].id, username: rows[0].username } });
+  } catch (e) {
+    res.status(500).json({ success: false, message: 'Server error.' });
+  }
+});
+
+module.exports = router;

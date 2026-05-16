@@ -1,0 +1,35 @@
+// routes/join.js — siswa join quiz tanpa akun
+const router = require('express').Router();
+const { pool } = require('../config/database');
+
+// GET info quiz by kode (untuk preview sebelum join)
+router.get('/:kode', async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      'SELECT id, judul, kelas, kode, status FROM quiz WHERE kode=?',
+      [req.params.kode.toUpperCase()]
+    );
+    if (!rows[0]) return res.status(404).json({ success: false, message: 'Kode quiz tidak ditemukan!' });
+    if (rows[0].status === 'selesai') return res.status(400).json({ success: false, message: 'Quiz ini sudah selesai.' });
+    res.json({ success: true, data: rows[0] });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// POST daftar sebagai peserta
+router.post('/:kode/join', async (req, res) => {
+  const { nama, avatar } = req.body;
+  if (!nama) return res.status(400).json({ success: false, message: 'Nama wajib diisi!' });
+  try {
+    const [quiz] = await pool.execute('SELECT * FROM quiz WHERE kode=?', [req.params.kode.toUpperCase()]);
+    if (!quiz[0]) return res.status(404).json({ success: false, message: 'Kode salah!' });
+    if (quiz[0].status === 'selesai') return res.status(400).json({ success: false, message: 'Quiz sudah selesai.' });
+
+    const [r] = await pool.execute(
+      'INSERT INTO peserta (quiz_id,nama,avatar) VALUES (?,?,?)',
+      [quiz[0].id, nama.trim(), avatar || '🐶']
+    );
+    res.json({ success: true, peserta_id: r.insertId, quiz: quiz[0] });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+module.exports = router;
